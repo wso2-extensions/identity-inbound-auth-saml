@@ -103,10 +103,10 @@ public class SAMLSSOProviderServletAuthFailureResponseTest {
 
             samlssoUtil.when(() -> SAMLSSOUtil.splitAppendedTenantDomain(anyString())).thenReturn(TEST_ISSUER);
             samlssoUtil.when(SAMLSSOUtil::isSendAuthFailureResponseToSPEnabled).thenReturn(sendToSpEnabled);
-            samlssoUtil.when(() -> SAMLSSOUtil.buildErrorResponse(anyString(), anyList(), anyString(), anyString()))
-                    .thenReturn(TEST_ERROR_RESPONSE);
-            samlssoUtil.when(() -> SAMLSSOUtil.buildCompressedErrorResponse(anyString(), anyList(), anyString(),
+            samlssoUtil.when(() -> SAMLSSOUtil.buildSignedErrorResponse(any(), anyString(), anyList(), anyString(),
                     anyString())).thenReturn(TEST_ERROR_RESPONSE);
+            samlssoUtil.when(() -> SAMLSSOUtil.buildSignedCompressedErrorResponse(any(), anyString(), anyList(),
+                    anyString(), anyString())).thenReturn(TEST_ERROR_RESPONSE);
             samlssoUtil.when(SAMLSSOUtil::getNotificationEndpoint)
                     .thenReturn("https://localhost:9443/authenticationendpoint/samlsso_notification.do");
 
@@ -148,8 +148,8 @@ public class SAMLSSOProviderServletAuthFailureResponseTest {
 
             if (sendToSpEnabled) {
                 // Error response is built for and POSTed to the SP's ACS URL.
-                samlssoUtil.verify(() -> SAMLSSOUtil.buildErrorResponse(anyString(), anyList(), anyString(),
-                        eq(TEST_ACS_URL)));
+                samlssoUtil.verify(() -> SAMLSSOUtil.buildSignedErrorResponse(any(), anyString(), anyList(),
+                        anyString(), eq(TEST_ACS_URL)));
                 String renderedPage = stringWriter.toString();
                 assertTrue(renderedPage.contains("samlsso-response-form"),
                         "An auto-submitting POST form should be rendered for the SP.");
@@ -160,10 +160,10 @@ public class SAMLSSOProviderServletAuthFailureResponseTest {
                 verify(response, never()).sendRedirect(anyString());
             } else {
                 // Fallback path renders the generic IdP notification page via a redirect.
-                samlssoUtil.verify(() -> SAMLSSOUtil.buildCompressedErrorResponse(anyString(), anyList(), anyString(),
-                        eq(TEST_ACS_URL)));
-                samlssoUtil.verify(() -> SAMLSSOUtil.buildErrorResponse(anyString(), anyList(), anyString(),
-                        anyString()), never());
+                samlssoUtil.verify(() -> SAMLSSOUtil.buildSignedCompressedErrorResponse(any(), anyString(), anyList(),
+                        anyString(), eq(TEST_ACS_URL)));
+                samlssoUtil.verify(() -> SAMLSSOUtil.buildSignedErrorResponse(any(), anyString(), anyList(),
+                        anyString(), anyString()), never());
                 verify(response).sendRedirect(anyString());
             }
         }

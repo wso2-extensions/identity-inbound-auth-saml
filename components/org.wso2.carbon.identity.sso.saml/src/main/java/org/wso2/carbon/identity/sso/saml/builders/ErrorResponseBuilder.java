@@ -30,6 +30,7 @@ import org.opensaml.saml.saml2.core.impl.StatusBuilder;
 import org.opensaml.saml.saml2.core.impl.StatusCodeBuilder;
 import org.opensaml.saml.saml2.core.impl.StatusMessageBuilder;
 import org.wso2.carbon.identity.base.IdentityException;
+import org.wso2.carbon.identity.core.model.SAMLSSOServiceProviderDO;
 import org.wso2.carbon.identity.sso.saml.util.SAMLSSOUtil;
 
 import java.util.List;
@@ -82,6 +83,39 @@ public class ErrorResponseBuilder {
         }
         response.setIssueInstant(new DateTime());
         return response;
+    }
+
+    /**
+     * Build the SAML Response for the given parameters.
+     *
+     * @param serviceProviderDO Service Provider Configuration
+     * @param inResponseToID    InResponseTo ID
+     * @param statusCodes       List of Status Codes
+     * @param statusMsg         Status Message
+     * @param destination       Destination URL
+     * @return Response object
+     * @throws IdentityException if an error occurs while building the response.
+     */
+    public Response buildSignedResponse(SAMLSSOServiceProviderDO serviceProviderDO, String inResponseToID,
+                                  List<String> statusCodes, String statusMsg, String destination)
+            throws IdentityException {
+
+        buildResponse(inResponseToID, statusCodes, statusMsg, destination);
+        signAuthFailureResponseToSP(serviceProviderDO);
+        return response;
+    }
+
+    private void signAuthFailureResponseToSP(SAMLSSOServiceProviderDO serviceProviderDO) throws IdentityException {
+
+        if (serviceProviderDO == null || serviceProviderDO.getSigningAlgorithmUri() == null ||
+                serviceProviderDO.getDigestAlgorithmUri() == null) {
+            return;
+        }
+
+        if (SAMLSSOUtil.isSignErrorResponseEnabled() && serviceProviderDO.isDoSignResponse()) {
+            SAMLSSOUtil.setSignature(response, serviceProviderDO.getSigningAlgorithmUri(),
+                    serviceProviderDO.getDigestAlgorithmUri(), new SignKeyDataHolder(null));
+        }
     }
 
     /**

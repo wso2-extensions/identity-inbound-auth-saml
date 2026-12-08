@@ -38,6 +38,7 @@ import org.w3c.dom.NodeList;
 import org.wso2.carbon.identity.application.common.model.Claim;
 import org.wso2.carbon.identity.application.common.model.ClaimMapping;
 import org.wso2.carbon.identity.base.IdentityException;
+import org.wso2.carbon.identity.core.model.SAMLSSOServiceProviderDO;
 import org.wso2.carbon.identity.sso.saml.SAMLSSOConstants;
 import org.wso2.carbon.identity.sso.saml.builders.SignKeyDataHolder;
 import org.wso2.carbon.identity.sso.saml.dto.SAMLSSOAuthnReqDTO;
@@ -126,13 +127,22 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
                         validationResp.getIssuer() + " for EIDAS message format.");
             }
             Extensions extensions = request.getExtensions();
+            SAMLSSOServiceProviderDO serviceProviderConfigForErrorResponse;
+            try {
+                serviceProviderConfigForErrorResponse = SAMLSSOUtil.getServiceProviderConfig(
+                        validationResp.getIssuer(), SAMLSSOUtil.getTenantDomainFromThreadLocal());
+            } catch (IdentityException e) {
+                // If there is an error while retrieving the service provider configuration,
+                // we will send an unsigned error response.
+                serviceProviderConfigForErrorResponse = null;
+            }
             if (extensions != null) {
-                validateForceAuthn(validationResp);
-                validateIsPassive(validationResp);
-                validateAuthnContextComparison(validationResp);
-                validateSPType(validationResp, extensions);
+                validateForceAuthn(serviceProviderConfigForErrorResponse, validationResp);
+                validateIsPassive(serviceProviderConfigForErrorResponse, validationResp);
+                validateAuthnContextComparison(serviceProviderConfigForErrorResponse, validationResp);
+                validateSPType(serviceProviderConfigForErrorResponse, validationResp, extensions);
 
-                processRequestedAttributes(validationResp, extensions);
+                processRequestedAttributes(serviceProviderConfigForErrorResponse, validationResp, extensions);
             }
         }
     }
@@ -196,7 +206,8 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
                         .getAuthenticationContextClassReference());
     }
 
-    private void processRequestedAttributes(SAMLSSOReqValidationResponseDTO validationResp, Extensions extensions)
+    private void processRequestedAttributes(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                            SAMLSSOReqValidationResponseDTO validationResp, Extensions extensions)
             throws IdentitySAML2SSOException {
 
         if (isNotEmpty(extensions.getUnknownXMLObjects(RequestedAttributes.DEFAULT_ELEMENT_NAME))) {
@@ -210,7 +221,7 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
                 Claim remoteClaim = new Claim();
                 String nameFormat = nodeList.item(i).getAttributes().getNamedItem(
                         EidasConstants.EIDAS_ATTRIBUTE_NAME_FORMAT).getNodeValue();
-                validateAttributeNameFormat(validationResp, nameFormat);
+                validateAttributeNameFormat(serviceProviderConfig, validationResp, nameFormat);
                 remoteClaim.setClaimUri(nodeList.item(i).getAttributes().getNamedItem(
                         EidasConstants.EIDAS_ATTRIBUTE_NAME).getNodeValue());
                 claimMapping.setRemoteClaim(remoteClaim);
@@ -222,13 +233,14 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
         }
     }
 
-    private void validateAttributeNameFormat(SAMLSSOReqValidationResponseDTO validationResp, String nameFormat)
+    private void validateAttributeNameFormat(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                             SAMLSSOReqValidationResponseDTO validationResp, String nameFormat)
             throws IdentitySAML2SSOException {
 
         if (!nameFormat.equals(EidasConstants.EIDAS_ATTRIBUTE_NAME_FORMAT_URI)) {
             String errorResp;
             try {
-                errorResp = SAMLSSOUtil.buildErrorResponse(
+                errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfig,
                         SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, "NameFormat should be " +
                                 EidasConstants.EIDAS_ATTRIBUTE_NAME_FORMAT_URI,
                         validationResp.getDestination());
@@ -243,7 +255,8 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
         }
     }
 
-    private void validateSPType(SAMLSSOReqValidationResponseDTO validationResp, Extensions extensions)
+    private void validateSPType(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                SAMLSSOReqValidationResponseDTO validationResp, Extensions extensions)
             throws IdentitySAML2SSOException {
 
         if (isNotEmpty(extensions.getUnknownXMLObjects(SPType.DEFAULT_ELEMENT_NAME))) {
@@ -255,7 +268,7 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
             if (spType != null && isValidSPType((XSAnyImpl) spType)) {
                 String errorResp;
                 try {
-                    errorResp = SAMLSSOUtil.buildErrorResponse(
+                    errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfig,
                             SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, "SP Type should be either public or private.",
                             validationResp.getDestination());
                 } catch (IOException | IdentityException e) {
@@ -316,13 +329,14 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
                 attribute.setNameFormat(EidasConstants.EIDAS_ATTRIBUTE_NAME_FORMAT_URI)));
     }
 
-    private void validateIsPassive(SAMLSSOReqValidationResponseDTO validationResponseDTO)
+    private void validateIsPassive(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                   SAMLSSOReqValidationResponseDTO validationResponseDTO)
             throws IdentitySAML2SSOException {
 
         String errorResp;
         if (validationResponseDTO.isPassive()) {
             try {
-                errorResp = SAMLSSOUtil.buildErrorResponse(
+                errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfig,
                         SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                         "isPassive SHOULD be set to false.",
                         validationResponseDTO.getDestination());
@@ -336,13 +350,14 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
         }
     }
 
-    private void validateForceAuthn(SAMLSSOReqValidationResponseDTO validationResponseDTO)
+    private void validateForceAuthn(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                    SAMLSSOReqValidationResponseDTO validationResponseDTO)
             throws IdentitySAML2SSOException {
 
         String errorResp;
         if (!validationResponseDTO.isForceAuthn()) {
             try {
-                errorResp = SAMLSSOUtil.buildErrorResponse(
+                errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfig,
                         SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                         "ForceAuthn MUST be set to true",
                         validationResponseDTO.getDestination());
@@ -356,14 +371,15 @@ public class EidasExtensionProcessor implements SAMLExtensionProcessor {
         }
     }
 
-    private void validateAuthnContextComparison(SAMLSSOReqValidationResponseDTO validationResponseDTO)
+    private void validateAuthnContextComparison(SAMLSSOServiceProviderDO serviceProviderConfig,
+                                                SAMLSSOReqValidationResponseDTO validationResponseDTO)
             throws IdentitySAML2SSOException {
 
         String errorResp;
         if (!AuthnContextComparisonTypeEnumeration.MINIMUM.toString().equals(validationResponseDTO
                 .getRequestedAuthnContextComparison())) {
             try {
-                errorResp = SAMLSSOUtil.buildErrorResponse(
+                errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfig,
                         SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                         "Comparison of RequestedAuthnContext should be minimum.",
                         validationResponseDTO.getDestination());

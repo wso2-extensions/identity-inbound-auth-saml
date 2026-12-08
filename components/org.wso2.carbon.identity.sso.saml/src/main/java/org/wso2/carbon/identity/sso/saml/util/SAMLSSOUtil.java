@@ -1464,8 +1464,39 @@ public class SAMLSSOUtil {
      */
     public static String buildErrorResponse(String id, List<String> statusCodes, String statusMsg, String destination)
             throws IdentityException {
+
+        return buildErrorResponse(false, null, id, statusCodes, statusMsg, destination);
+    }
+
+    /**
+     * Build a SAML error response.
+     *
+     * @param serviceProviderDO The service provider configuration object.
+     * @param id                The ID of the authentication request.
+     * @param statusCodes       The list of status codes to include in the error response.
+     * @param statusMsg         The status message to include in the error response.
+     * @param destination       The destination URL for the error response.
+     * @return  The encoded SAML error response.
+     * @throws IdentityException if an error occurs while building the error response.
+     */
+    public static String buildSignedErrorResponse(SAMLSSOServiceProviderDO serviceProviderDO, String id,
+                                            List<String> statusCodes, String statusMsg, String destination)
+            throws IdentityException {
+
+        return buildErrorResponse(true, serviceProviderDO, id, statusCodes, statusMsg, destination);
+    }
+
+    private static String buildErrorResponse(boolean isDoSign, SAMLSSOServiceProviderDO serviceProviderDO, String id,
+                                                  List<String> statusCodes, String statusMsg, String destination)
+            throws IdentityException {
+
         ErrorResponseBuilder respBuilder = new ErrorResponseBuilder();
-        Response response = respBuilder.buildResponse(id, statusCodes, statusMsg, destination);
+        Response response;
+        if (isDoSign) {
+            response = respBuilder.buildSignedResponse(serviceProviderDO, id, statusCodes, statusMsg, destination);
+        } else {
+            response = respBuilder.buildResponse(id, statusCodes, statusMsg, destination);
+        }
         return SAMLSSOUtil.encode(SAMLSSOUtil.marshall(response));
     }
 
@@ -1482,8 +1513,40 @@ public class SAMLSSOUtil {
      */
     public static String buildCompressedErrorResponse(String id, List<String> statusCodes, String statusMsg, String
             destination) throws IdentityException, IOException {
+
+        return buildCompressedErrorResponse(false, null, id, statusCodes, statusMsg, destination);
+    }
+
+    /**
+     * Build a deflated SAML error response.
+     *
+     * @param serviceProviderDO The authentication request DTO.
+     * @param id                The ID of the authentication request.
+     * @param statusCodes       The list of status codes to include in the error response.
+     * @param statusMsg         The status message to include in the error response.
+     * @param destination       The destination URL for the error response.
+     * @return  The deflated SAML error response.
+     * @throws IdentityException if an error occurs while building the error response.
+     * @throws IOException if an error occurs while compressing the response.
+     */
+    public static String buildSignedCompressedErrorResponse(SAMLSSOServiceProviderDO serviceProviderDO, String id,
+                                                      List<String> statusCodes, String statusMsg, String destination)
+            throws IdentityException, IOException {
+
+        return buildCompressedErrorResponse(true, serviceProviderDO, id, statusCodes, statusMsg, destination);
+    }
+
+    private static String buildCompressedErrorResponse(boolean isDoSign, SAMLSSOServiceProviderDO serviceProviderDO,
+            String id, List<String> statusCodes, String statusMsg, String destination)
+            throws IdentityException, IOException {
+
         ErrorResponseBuilder respBuilder = new ErrorResponseBuilder();
-        Response response = respBuilder.buildResponse(id, statusCodes, statusMsg, destination);
+        Response response;
+        if (isDoSign) {
+            response = respBuilder.buildSignedResponse(serviceProviderDO, id, statusCodes, statusMsg, destination);
+        } else {
+            response = respBuilder.buildResponse(id, statusCodes, statusMsg, destination);
+        }
         String resp = SAMLSSOUtil.marshall(response);
         return compressResponse(resp);
     }
@@ -1791,13 +1854,30 @@ public class SAMLSSOUtil {
      * @return decoded response
      * @throws org.wso2.carbon.identity.base.IdentityException
      */
-    public static String buildErrorResponse(String status, String message, String destination)
-            throws IdentityException, IOException {
+    public static String buildErrorResponse(String status, String message,
+                                            String destination) throws IdentityException, IOException {
+
+        return buildSignedErrorResponse(false, null, status, message, destination);
+    }
+
+    public static String buildSignedErrorResponse(SAMLSSOServiceProviderDO serviceProviderDO, String status,
+                    String message, String destination) throws IdentityException, IOException {
+
+        return buildSignedErrorResponse(true, serviceProviderDO, status, message, destination);
+    }
+
+    private static String buildSignedErrorResponse(boolean isDoSign, SAMLSSOServiceProviderDO serviceProviderDO,
+                      String status, String message, String destination) throws IdentityException, IOException {
 
         ErrorResponseBuilder respBuilder = new ErrorResponseBuilder();
         List<String> statusCodeList = new ArrayList<String>();
         statusCodeList.add(status);
-        Response response = respBuilder.buildResponse(null, statusCodeList, message, destination);
+        Response response;
+        if (isDoSign) {
+            response = respBuilder.buildSignedResponse(serviceProviderDO, null, statusCodeList, message, destination);
+        } else {
+            response = respBuilder.buildResponse(null, statusCodeList, message, destination);
+        }
         String resp = SAMLSSOUtil.marshall(response);
         return compressResponse(resp);
     }
@@ -2863,5 +2943,16 @@ public class SAMLSSOUtil {
         }
 
         return false;
+    }
+
+    /**
+     * Check whether signing SAML error responses sent back to the SP is enabled.
+     * When enabled, error responses will be signed if response signing is enabled for the service provider.
+     *
+     * @return true if enabled, false by default.
+     */
+    public static boolean isSignErrorResponseEnabled() {
+
+        return Boolean.parseBoolean(IdentityUtil.getProperty(SAMLSSOConstants.ENABLE_SAML_ERROR_RESPONSE_SIGNING));
     }
 }
