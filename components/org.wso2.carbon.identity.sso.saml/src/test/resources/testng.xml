@@ -23,6 +23,7 @@
             <class name="org.wso2.carbon.identity.sso.saml.servlet.SAMLSSOProviderServletTest" />
             <class name="org.wso2.carbon.identity.sso.saml.servlet.SAMLSSOProviderServletSendPostRequestTest" />
             <class name="org.wso2.carbon.identity.sso.saml.servlet.SAMLSSOProviderServletAuthFailureResponseTest" />
+            <class name="org.wso2.carbon.identity.sso.saml.servlet.SAMLSSOProviderServletInvalidLogoutTest" />
             <class name="org.wso2.carbon.identity.sso.saml.SAML2InboundAuthConfigHandlerTest"/>
             <class name="org.wso2.carbon.identity.sso.saml.util.AssertionBuildingTest" />
             <class name="org.wso2.carbon.identity.sso.saml.util.SAMLSSOUtilTest" />
@@ -40,6 +41,7 @@
             <class name="org.wso2.carbon.identity.sso.saml.util.SAMLSOAPUtils"/>
             <class name="org.wso2.carbon.identity.sso.saml.processors.SPInitLogoutRequestProcessorTest"/>
             <class name="org.wso2.carbon.identity.sso.saml.internal.IdentitySAMLSSOServiceComponentTest"/>
+            <class name="org.wso2.carbon.identity.sso.saml.builders.SAMLErrorResponseSigningTest"/>
         </classes>
     </test>
 </suite>

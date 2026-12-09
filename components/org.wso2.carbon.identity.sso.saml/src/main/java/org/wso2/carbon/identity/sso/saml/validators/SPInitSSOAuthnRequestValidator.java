@@ -86,19 +86,6 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
                 return validationResponse;
             }
 
-            // Request issue time validation enabled.
-            if (SAMLSSOUtil.isSAMLAuthenticationRequestValidityPeriodEnabled()) {
-                String issueInstantInvalidationErrorMessage = validateRequestIssueInstant();
-                if (issueInstantInvalidationErrorMessage != null) {
-                    log.error(issueInstantInvalidationErrorMessage);
-                    String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
-                            issueInstantInvalidationErrorMessage, null);
-                    validationResponse.setResponse(errorResp);
-                    validationResponse.setValid(false);
-                    return validationResponse;
-                }
-            }
-
             // Issuer MUST NOT be null.
             if (StringUtils.isNotBlank(issuer.getValue())) {
                 validationResponse.setIssuer(issuer.getValue());
@@ -136,6 +123,20 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
             } else {
                 serviceProviderConfigs = SAMLSSOUtil.getServiceProviderConfig(issuerName, tenantDomain);
             }
+
+            // Request issue time validation enabled.
+            if (SAMLSSOUtil.isSAMLAuthenticationRequestValidityPeriodEnabled()) {
+                String issueInstantInvalidationErrorMessage = validateRequestIssueInstant();
+                if (issueInstantInvalidationErrorMessage != null) {
+                    log.error(issueInstantInvalidationErrorMessage);
+                    String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                            SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                            issueInstantInvalidationErrorMessage, null);
+                    validationResponse.setResponse(errorResp);
+                    validationResponse.setValid(false);
+                    return validationResponse;
+                }
+            }
             if (serviceProviderConfigs == null) {
                 String msg = "A Service Provider with the Issuer '" + validationResponse.getIssuer() + "' is not " +
                         "registered. Service Provider should be registered in advance.";
@@ -160,7 +161,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
                             "Received: [" + authnReq.getDestination() + "]." +
                             " Expected one in the list: [" + StringUtils.join(idpUrlSet, ',') + "]";
                     log.warn(msg);
-                    String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                    String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                            SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                             msg, authnReq.getAssertionConsumerServiceURL());
                     validationResponse.setResponse(errorResp);
                     validationResponse.setValid(false);
@@ -175,7 +177,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
                 if (isCertificateExpired) {
                     String msg = "The Signature validation validation failed as the SP certificate is expired, of " +
                             "Issuer" + " :" + validationResponse.getIssuer() + " and tenantDomain:" + tenantDomain;
-                    String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                    String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                            SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                             msg, authnReq.getAssertionConsumerServiceURL());
                     validationResponse.setResponse(errorResp);
                     validationResponse.setValid(false);
@@ -189,7 +192,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
                     String msg = "Signature validation for Authentication Request failed for the request of Issuer :" +
                             validationResponse.getIssuer() + " in tenantDomain:" + tenantDomain;
                     log.warn(msg);
-                    String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                    String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                            SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                             msg, authnReq.getAssertionConsumerServiceURL());
                     validationResponse.setResponse(errorResp);
                     validationResponse.setValid(false);
@@ -210,7 +214,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
                             "AuthnRequest message from  the issuer '" + serviceProviderConfigs.getIssuer() +
                             "'. Possibly " + "an attempt for a spoofing attack";
                     log.error(msg);
-                    String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                    String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                            SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                             msg, authnReq.getAssertionConsumerServiceURL());
                     validationResponse.setResponse(errorResp);
                     validationResponse.setValid(false);
@@ -222,7 +227,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
             if ((StringUtils.isNotBlank(issuer.getFormat())) && !(issuer.getFormat()
                     .equals(SAMLSSOConstants.Attribute.ISSUER_FORMAT))) {
                 validationResponse.setValid(false);
-                String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                        SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                         "Issuer Format attribute value is invalid", authnReq.getAssertionConsumerServiceURL());
                 if (log.isDebugEnabled()) {
                     log.debug("Invalid Issuer Format attribute value " + issuer.getFormat());
@@ -241,7 +247,8 @@ public class SPInitSSOAuthnRequestValidator extends SSOAuthnRequestAbstractValid
             if (subject != null && subject.getSubjectConfirmations() != null && !subject.getSubjectConfirmations()
                     .isEmpty()) {
                 validationResponse.setValid(false);
-                String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                        SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                         "Subject Confirmation methods should NOT be in the request.",
                         authnReq.getAssertionConsumerServiceURL());
                 if (log.isDebugEnabled()) {
