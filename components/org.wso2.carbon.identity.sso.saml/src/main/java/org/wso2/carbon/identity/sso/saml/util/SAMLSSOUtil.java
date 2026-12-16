@@ -2208,10 +2208,11 @@ public class SAMLSSOUtil {
     /**
      * Get service provider config.
      *
-     * @param tenantDomain
-     * @param issuerName
-     * @return
-     * @throws IdentityException
+     * @param tenantDomain Tenant domain of the service provider.
+     * @param issuerName   SAML issuer name. Must not be null. Callers should null check the issuer before
+     *                     invoking this method.
+     * @return Matching service provider, or null if no service provider is registered for the issuer.
+     * @throws IdentityException If an error occurs while retrieving the service provider.
      */
     public static SAMLSSOServiceProviderDO getSPConfig(String tenantDomain, String issuerName) throws
             IdentityException {
