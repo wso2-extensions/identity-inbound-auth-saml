@@ -20,6 +20,7 @@ package org.wso2.carbon.identity.sso.saml.extension.eidas;
 
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.MockedStatic;
 import org.opensaml.saml.saml2.core.AuthnContextComparisonTypeEnumeration;
 import org.opensaml.saml.saml2.core.AuthnRequest;
 import org.opensaml.saml.saml2.core.RequestAbstractType;
@@ -28,10 +29,15 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.w3c.dom.NodeList;
 import org.wso2.carbon.identity.base.IdentityException;
+import org.wso2.carbon.identity.sso.saml.TestConstants;
 import org.wso2.carbon.identity.sso.saml.TestUtils;
 import org.wso2.carbon.identity.sso.saml.dto.SAMLSSOReqValidationResponseDTO;
 import org.wso2.carbon.identity.sso.saml.extension.eidas.model.RequestedAttributes;
 import org.wso2.carbon.identity.sso.saml.extension.eidas.util.EidasConstants;
+import org.wso2.carbon.identity.sso.saml.util.SAMLSSOUtil;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mockStatic;
 
 public class EidasExtensionProcessorTest {
 
@@ -63,20 +69,26 @@ public class EidasExtensionProcessorTest {
     @Test(priority = 1)
     public void testProcessSAMLExtensions() throws IdentityException {
 
-        validationResp.setValid(true);
-        validationResp.setForceAuthn(true);
-        validationResp.setPassive(false);
-        validationResp.setRequestedAuthnContextComparison(AuthnContextComparisonTypeEnumeration.MINIMUM.toString());
-        eidasExtensionProcessor.processSAMLExtensions(request, validationResp);
+        try (MockedStatic<SAMLSSOUtil> samlSSOUtil = mockStatic(SAMLSSOUtil.class)) {
+            samlSSOUtil.when(() -> SAMLSSOUtil.getServiceProviderConfig(any(), any())).thenReturn(null);
 
-        Assert.assertEquals(validationResp.getProperties().get(EidasConstants.EIDAS_REQUEST),
-                EidasConstants.EIDAS_PREFIX, "Error in setting the request type.");
-        Assert.assertTrue(validationResp.isValid(), "Error when validating the SAML extensions in request");
-        Assert.assertNotEquals(validationResp.getRequestedAttributes().size(),  0, "Error in processing " +
-                "and setting the requested attributes retrieved in request.");
-        NodeList requestedAttrs = request.getExtensions().getUnknownXMLObjects(RequestedAttributes.DEFAULT_ELEMENT_NAME)
-                .get(0).getDOM().getChildNodes();
-        Assert.assertEquals(requestedAttrs.getLength(),  validationResp.getRequestedAttributes().size(), "Error in " +
-                "processing and setting the requested attributes retrieved in request.");
+            validationResp.setValid(true);
+            validationResp.setForceAuthn(true);
+            validationResp.setPassive(false);
+            validationResp.setIssuer(TestConstants.SP_ENTITY_ID);
+            validationResp.setRequestedAuthnContextComparison(
+                    AuthnContextComparisonTypeEnumeration.MINIMUM.toString());
+            eidasExtensionProcessor.processSAMLExtensions(request, validationResp);
+
+            Assert.assertEquals(validationResp.getProperties().get(EidasConstants.EIDAS_REQUEST),
+                    EidasConstants.EIDAS_PREFIX, "Error in setting the request type.");
+            Assert.assertTrue(validationResp.isValid(), "Error when validating the SAML extensions in request");
+            Assert.assertNotEquals(validationResp.getRequestedAttributes().size(), 0, "Error in processing " +
+                    "and setting the requested attributes retrieved in request.");
+            NodeList requestedAttrs = request.getExtensions()
+                    .getUnknownXMLObjects(RequestedAttributes.DEFAULT_ELEMENT_NAME).get(0).getDOM().getChildNodes();
+            Assert.assertEquals(requestedAttrs.getLength(), validationResp.getRequestedAttributes().size(), "Error " +
+                    "in processing and setting the requested attributes retrieved in request.");
+        }
     }
 }

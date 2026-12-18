@@ -65,24 +65,25 @@ public class IdPInitSSOAuthnRequestProcessor implements SSOAuthnRequestProcessor
                     .logDetailLevel(DiagnosticLog.LogDetailLevel.APPLICATION);
             LoggerUtils.triggerDiagnosticLogEvent(diagnosticLogBuilder);
         }
-        try {
-            SAMLSSOServiceProviderDO serviceProviderConfigs = getServiceProviderConfig(authnReqDTO);
 
+        SAMLSSOServiceProviderDO serviceProviderConfigs = null;
+        try {
+            serviceProviderConfigs = getServiceProviderConfig(authnReqDTO);
 
             if (serviceProviderConfigs == null) {
                 String msg =
                         "A SAML Service Provider with the Issuer '" + authnReqDTO.getIssuer() + "' is not registered." +
                         " Service Provider should be registered in advance.";
                 log.warn(msg);
-                return buildErrorResponse(authnReqDTO.getId(),
+                return buildErrorResponse(null, authnReqDTO.getId(),
                         SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, msg, null);
             }
 
             if (!serviceProviderConfigs.isIdPInitSSOEnabled()) {
                 String msg = "IdP initiated SSO not enabled for service provider '" + authnReqDTO.getIssuer() + "'.";
                 log.debug(msg);
-                return buildErrorResponse(null,
-                        SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, msg, null);
+                return buildErrorResponse(serviceProviderConfigs, null, SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
+                        msg, null);
             }
 
             if (serviceProviderConfigs.isEnableAttributesByDefault() && serviceProviderConfigs.getAttributeConsumingServiceIndex() != null) {
@@ -101,7 +102,7 @@ public class IdPInitSSOAuthnRequestProcessor implements SSOAuthnRequestProcessor
                              "AuthnRequest message from  the issuer '" + serviceProviderConfigs.getIssuer() +
                              "'. Possibly " + "an attempt for a spoofing attack";
                 log.error(msg);
-                return buildErrorResponse(authnReqDTO.getId(),
+                return buildErrorResponse(serviceProviderConfigs, authnReqDTO.getId(),
                                           SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, msg, acsUrl);
             }
 
@@ -119,7 +120,7 @@ public class IdPInitSSOAuthnRequestProcessor implements SSOAuthnRequestProcessor
                     statusCodes.add(SAMLSSOConstants.StatusCodes.AUTHN_FAILURE);
                     statusCodes.add(SAMLSSOConstants.StatusCodes.IDENTITY_PROVIDER_ERROR);
 
-                    return buildErrorResponse(authnReqDTO.getId(),
+                    return buildErrorResponse(serviceProviderConfigs, authnReqDTO.getId(),
                             statusCodes, msg, authnReqDTO.getAssertionConsumerURL());
                 }
             }
@@ -241,10 +242,7 @@ public class IdPInitSSOAuthnRequestProcessor implements SSOAuthnRequestProcessor
             List<String> statusCodes = new ArrayList<String>();
             statusCodes.add(SAMLSSOConstants.StatusCodes.AUTHN_FAILURE);
             statusCodes.add(SAMLSSOConstants.StatusCodes.IDENTITY_PROVIDER_ERROR);
-
-            SAMLSSORespDTO errorResp =
-                    buildErrorResponse(authnReqDTO.getId(),
-                            statusCodes,
+            SAMLSSORespDTO errorResp = buildErrorResponse(serviceProviderConfigs, authnReqDTO.getId(), statusCodes,
                             "Error processing the authentication request.", null);
             errorResp.setLoginPageURL(authnReqDTO.getLoginPageURL());
             errorResp.setAssertionConsumerURL(authnReqDTO.getAssertionConsumerURL());
@@ -333,20 +331,21 @@ public class IdPInitSSOAuthnRequestProcessor implements SSOAuthnRequestProcessor
      * @return
      * @throws Exception
      */
-    private SAMLSSORespDTO buildErrorResponse(String id, String status,
+    private SAMLSSORespDTO buildErrorResponse(SAMLSSOServiceProviderDO serviceProviderConfigs, String id, String status,
                                               String statMsg, String destination) throws Exception {
 
         List<String> statusCodeList = new ArrayList<String>();
         statusCodeList.add(status);
-        return buildErrorResponse(id, statusCodeList, statMsg, destination);
+        return buildErrorResponse(serviceProviderConfigs, id, statusCodeList, statMsg, destination);
     }
 
-    private SAMLSSORespDTO buildErrorResponse(String id, List<String> statusCodeList,
-                                              String statMsg, String destination) throws Exception {
+    private SAMLSSORespDTO buildErrorResponse(SAMLSSOServiceProviderDO serviceProviderConfigs, String id,
+                                              List<String> statusCodeList, String statMsg, String destination)
+            throws Exception {
 
         SAMLSSORespDTO samlSSORespDTO = new SAMLSSORespDTO();
         ErrorResponseBuilder errRespBuilder = new ErrorResponseBuilder();
-        Response resp = errRespBuilder.buildResponse(id, statusCodeList, statMsg, destination);
+        Response resp = errRespBuilder.buildSignedResponse(serviceProviderConfigs, id, statusCodeList, statMsg, destination);
         String encodedResponse = SAMLSSOUtil.compressResponse(SAMLSSOUtil.marshall(resp));
 
         samlSSORespDTO.setRespString(encodedResponse);

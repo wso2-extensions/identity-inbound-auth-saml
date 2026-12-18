@@ -21,7 +21,6 @@ package org.wso2.carbon.identity.sso.saml.validators;
 import org.mockito.MockedStatic;
 import org.mockito.Mockito;
 import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
-import org.opensaml.core.xml.XMLObject;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
@@ -101,9 +100,7 @@ public class IdPInitSSOAuthnRequestValidatorTest {
                     .thenCallRealMethod();
             ssoUtil.when(SAMLSSOUtil::getIssuer).thenReturn(new IssuerBuilder().buildObject());
             ssoUtil.when(() -> SAMLSSOUtil.buildErrorResponse(anyString(), anyString(), isNull()))
-                    .thenCallRealMethod();
-            ssoUtil.when(() -> SAMLSSOUtil.marshall(any(XMLObject.class))).thenCallRealMethod();
-            ssoUtil.when(() -> SAMLSSOUtil.compressResponse(anyString())).thenCallRealMethod();
+                    .thenReturn("errorResponse");
             ssoUtil.when(() -> SAMLSSOUtil.isSAMLIssuerExists(anyString(), anyString())).thenReturn(shouldMakeIssuerExist);
 
             Mockito.when(mockRealmService.getTenantManager()).thenReturn(mockTenantManager);

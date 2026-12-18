@@ -383,9 +383,14 @@ public class SPInitLogoutRequestProcessor implements SPInitSSOLogoutRequestProce
         SAMLSSOServiceProviderDO providerDO = getServiceProviderConfig(issuer,
                 PrivilegedCarbonContext.getThreadLocalCarbonContext().getTenantDomain());
 
+        boolean isSignResponse = false;
+        if (providerDO != null) {
+            isSignResponse = providerDO.isDoSignResponse();
+        }
+
         SAMLSSOReqValidationResponseDTO reqValidationResponseDTO = new SAMLSSOReqValidationResponseDTO();
         LogoutResponse logoutResp = new SingleLogoutMessageBuilder().buildLogoutResponse(id, status, statMsg,
-                destination, false, null, responseSigningAlgorithmUri, responseDigestAlgorithmUri);
+                destination, isSignResponse, null, responseSigningAlgorithmUri, responseDigestAlgorithmUri);
         reqValidationResponseDTO.setLogOutReq(true);
         reqValidationResponseDTO.setValid(false);
         reqValidationResponseDTO.setResponse(SAMLSSOUtil.compressResponse(SAMLSSOUtil.marshall(logoutResp)));

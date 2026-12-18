@@ -291,8 +291,7 @@ public class SAMLSSOProviderServlet extends HttpServlet {
                                         "UTF-8") + "&" + SAMLSSOConstants.STATUS_MSG + "=" + URLEncoder.encode
                                 ("Invalid Logout Request", "UTF-8");
 
-                        String errorResp = SAMLSSOUtil.buildErrorResponse(SAMLSSOConstants.StatusCodes
-                                .REQUESTOR_ERROR, "Invalid Logout Request", null);
+                        String errorResp = buildInvalidLogoutErrorResponse(tenantDomain, sessionDTO.getIssuer());
                         String acsUrl = sessionDTO.getAssertionConsumerURL();//sessionDTO.getValidationRespDTO()
 
                         if (errorResp != null) {
@@ -375,6 +374,31 @@ public class SAMLSSOProviderServlet extends HttpServlet {
             sendNotification(errorResp, SAMLSSOConstants.Notification.EXCEPTION_STATUS,
                     SAMLSSOConstants.Notification.EXCEPTION_MESSAGE, null, req, resp);
         }
+    }
+
+    /**
+     * Build the SAML error response for an invalid logout request.
+     * <p>
+     * The response is signed with the service provider's configuration when the request names an issuer.
+     * An invalid logout request may have no issuer, for example an IdP-initiated logout without an established
+     * session. In that case there is no service provider to look up, and the response is not signed.
+     *
+     * @param tenantDomain Tenant domain of the request.
+     * @param issuer       Issuer stored in the SAML session data. May be null.
+     * @return Encoded SAML error response.
+     * @throws IdentityException If the service provider configuration cannot be read or the response cannot be
+     *                           built.
+     * @throws IOException       If the response cannot be compressed.
+     */
+    private String buildInvalidLogoutErrorResponse(String tenantDomain, String issuer)
+            throws IdentityException, IOException {
+
+        SAMLSSOServiceProviderDO serviceProviderDO = null;
+        if (StringUtils.isNotBlank(issuer)) {
+            serviceProviderDO = SAMLSSOUtil.getSPConfig(tenantDomain, SAMLSSOUtil.splitAppendedTenantDomain(issuer));
+        }
+        return SAMLSSOUtil.buildSignedErrorResponse(serviceProviderDO,
+                SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR, "Invalid Logout Request", null);
     }
 
     private void handleInvalidRequestMessage(HttpServletRequest req, HttpServletResponse resp, String sessionId)
@@ -1227,8 +1251,8 @@ public class SAMLSSOProviderServlet extends HttpServlet {
                 List<String> statusCodes = new ArrayList<>();
                 statusCodes.add(SAMLSSOConstants.StatusCodes.NO_PASSIVE);
                 statusCodes.add(SAMLSSOConstants.StatusCodes.IDENTITY_PROVIDER_ERROR);
-                String errorResp = SAMLSSOUtil.buildErrorResponse(authenticationRequestId, statusCodes, "Cannot " +
-                        "authenticate Subject in Passive Mode", assertionConsumerURL);
+                String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs, authenticationRequestId,
+                        statusCodes, "Cannot authenticate Subject in Passive Mode", assertionConsumerURL);
 
                 sendResponse(req, resp, sessionDTO.getRelayState(), errorResp, assertionConsumerURL, sessionDTO
                         .getValidationRespDTO().getSubject(), null, sessionDTO.getTenantDomain());
@@ -1242,14 +1266,16 @@ public class SAMLSSOProviderServlet extends HttpServlet {
 
                     if (SAMLSSOUtil.isSendAuthFailureResponseToSPEnabled()
                             && StringUtils.isNotBlank(assertionConsumerURL)) {
-                        String errorResp = SAMLSSOUtil.buildErrorResponse(authenticationRequestId, statusCodes,
-                                "User authentication failed", assertionConsumerURL);
+                        String errorResp = SAMLSSOUtil.buildSignedErrorResponse(serviceProviderConfigs,
+                                authenticationRequestId, statusCodes, "User authentication failed",
+                                assertionConsumerURL);
                         sendResponse(req, resp, sessionDTO.getRelayState(), errorResp, assertionConsumerURL,
                                 sessionDTO.getValidationRespDTO().getSubject(), null,
                                 sessionDTO.getTenantDomain());
                     } else {
-                        String errorResp = SAMLSSOUtil.buildCompressedErrorResponse(authenticationRequestId,
-                                statusCodes, "User authentication failed", assertionConsumerURL);
+                        String errorResp = SAMLSSOUtil.buildSignedCompressedErrorResponse(serviceProviderConfigs,
+                                authenticationRequestId, statusCodes, "User authentication failed",
+                                assertionConsumerURL);
                         sendNotification(errorResp, SAMLSSOConstants.Notification.EXCEPTION_STATUS,
                                 SAMLSSOConstants.Notification.EXCEPTION_MESSAGE, assertionConsumerURL, req,
                                 resp);
@@ -1498,8 +1524,9 @@ public class SAMLSSOProviderServlet extends HttpServlet {
             throws IOException, IdentityException, ServletException {
 
         String acsUrl = sessionDTO.getAssertionConsumerURL();
+        SAMLSSOServiceProviderDO serviceProviderDO = null;
         if (StringUtils.isBlank(acsUrl) && sessionDTO.getIssuer() != null) {
-            SAMLSSOServiceProviderDO serviceProviderDO =
+            serviceProviderDO =
                     SAMLSSOUtil.getSPConfig(SAMLSSOUtil.getTenantDomainFromThreadLocal(), sessionDTO.getIssuer());
             if (serviceProviderDO != null) {
                 acsUrl = serviceProviderDO.getSloResponseURL();
@@ -1508,7 +1535,8 @@ public class SAMLSSOProviderServlet extends HttpServlet {
                 }
             }
         }
-        String errorResp = SAMLSSOUtil.buildErrorResponse(
+        String errorResp = SAMLSSOUtil.buildSignedErrorResponse(
+                serviceProviderDO,
                 SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR,
                 "Invalid request",
                 acsUrl);
@@ -2395,8 +2423,17 @@ public class SAMLSSOProviderServlet extends HttpServlet {
         log.warn(msg);
         List<String> statusCodes = new ArrayList<>();
         statusCodes.add(SAMLSSOConstants.StatusCodes.REQUESTOR_ERROR);
-        String errorResp = SAMLSSOUtil.buildCompressedErrorResponse(authnReqDTO.getId(), statusCodes, msg,
-                authnReqDTO.getAssertionConsumerURL());
+        SAMLSSOServiceProviderDO serviceProviderConfigForErrorResponse;
+        try {
+            serviceProviderConfigForErrorResponse = SAMLSSOUtil.getServiceProviderConfig(
+                    authnReqDTO.getIssuer(), SAMLSSOUtil.getTenantDomainFromThreadLocal());
+        } catch (IdentityException e) {
+            // If there is an error while retrieving the service provider configuration,
+            // we will send an unsigned error response.
+            serviceProviderConfigForErrorResponse = null;
+        }
+        String errorResp = SAMLSSOUtil.buildSignedCompressedErrorResponse(serviceProviderConfigForErrorResponse,
+                authnReqDTO.getId(), statusCodes, msg, authnReqDTO.getAssertionConsumerURL());
 
         sendNotification(errorResp, SAMLSSOConstants.Notification.EXCEPTION_STATUS, SAMLSSOConstants
                 .Notification.EXCEPTION_MESSAGE, authnReqDTO.getAssertionConsumerURL(), req, resp);

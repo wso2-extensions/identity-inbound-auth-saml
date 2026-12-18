@@ -144,7 +144,8 @@ public class SingleLogoutMessageBuilder {
         logoutResp.setDestination(destination);
 
         // Currently, does not sign the error response since this message pass through a url to the error page
-        if (isSignResponse && SAMLSSOConstants.StatusCodes.SUCCESS_CODE.equals(status)) {
+        if (isSignResponse && (SAMLSSOConstants.StatusCodes.SUCCESS_CODE.equals(status) ||
+                SAMLSSOUtil.isSignErrorResponseEnabled())) {
             int tenantId;
             if (StringUtils.isEmpty(tenantDomain)) {
                 tenantDomain = MultitenantConstants.SUPER_TENANT_DOMAIN_NAME;

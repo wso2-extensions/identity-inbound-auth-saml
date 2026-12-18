@@ -26,7 +26,6 @@ import org.opensaml.saml.saml2.core.SubjectConfirmation;
 import org.opensaml.saml.saml2.core.impl.IssuerBuilder;
 import org.opensaml.saml.saml2.core.impl.SubjectConfirmationBuilder;
 import org.opensaml.saml.saml2.core.impl.SubjectImpl;
-import org.opensaml.core.xml.XMLObject;
 import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.wso2.carbon.identity.core.model.SAMLSSOServiceProviderDO;
@@ -121,7 +120,7 @@ public class SPInitSSOAuthnRequestValidatorTest {
         }
     }
 
-    private class SubjectImplExtend extends SubjectImpl {
+    private static class SubjectImplExtend extends SubjectImpl {
 
         public SubjectImplExtend (String namespaceURI, String elementLocalName, String namespacePrefix) {
             super(namespaceURI, elementLocalName, namespacePrefix);
@@ -209,13 +208,13 @@ public class SPInitSSOAuthnRequestValidatorTest {
         acsUrls.add(TestConstants.ACS_URL);
         acsUrls.add(TestConstants.RETURN_TO_URL);
         mockserviceProviderConfigs.setAssertionConsumerUrls(acsUrls);
-        
+
         samlSSOUtil.when(SAMLSSOUtil::getTenantDomainFromThreadLocal)
                 .thenReturn(MultitenantConstants.SUPER_TENANT_DOMAIN_NAME);
         samlSSOUtil.when(() -> SAMLSSOUtil.buildErrorResponse(anyString(), anyString(), anyString()))
-                .thenCallRealMethod();
-        samlSSOUtil.when(() -> SAMLSSOUtil.marshall(any(XMLObject.class))).thenCallRealMethod();
-        samlSSOUtil.when(() -> SAMLSSOUtil.compressResponse(anyString())).thenCallRealMethod();
+                .thenReturn("errorResponse");
+        samlSSOUtil.when(() -> SAMLSSOUtil.buildSignedErrorResponse(any(SAMLSSOServiceProviderDO.class), anyString(),
+                anyString(), any())).thenReturn("errorResponse");
         samlSSOUtil.when(SAMLSSOUtil::getIssuer).thenReturn(new IssuerBuilder().buildObject());
         samlSSOUtil.when(() -> SAMLSSOUtil.getServiceProviderConfig(anyString(), anyString())).
                 thenReturn(mockserviceProviderConfigs);
